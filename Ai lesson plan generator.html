@@ -1,0 +1,208 @@
+8elect id="apiMode" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white transition">
+                                <option value="template">Standard Template (Free)</option>
+                                <option value="gemini">Live Gemini AI</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="apiKeyContainer" class="hidden bg-indigo-50 p-4 rounded-xl border border-indigo-100 transition-all">
+                        <label class="block text-sm font-semibold text-indigo-900 mb-1">Gemini API Key</label>
+                        <input type="password" id="apiKey" placeholder="AIzaSy..." class="w-full px-4 py-2 border border-indigo-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none bg-white">
+                        <p class="text-xs text-indigo-700 mt-1">Your key is processed completely in your browser and never saved remotely.</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Core Learning Objectives</label>
+                        <textarea id="objectives" rows="3" required placeholder="What should students know or be able to do by the end of the lesson?" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"></textarea>
+                    </div>
+
+                    <button type="submit" id="generateBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-md hover:shadow-lg transition-all flex justify-center items-center gap-2">
+                        <span>✨</span> Generate Lesson Plan
+                    </button>
+                </form>
+            </div>
+
+            <div class="lg:col-span-7 flex flex-col">
+                <div class="flex justify-between items-center mb-4 no-print">
+                    <h2 class="text-xl font-bold text-gray-900">📄 Generated Plan</h2>
+                    <button onclick="window.print()" id="printBtn" class="hidden bg-gray-800 hover:bg-gray-900 text-white px-4 py-2 rounded-xl text-sm font-semibold shadow-sm transition items-center gap-2">
+                        💾 Save PDF / Print
+                    </button>
+                </div>
+
+                <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 flex-1 min-h-[450px] print-card flex flex-col justify-between">
+                    <div id="outputContent" class="prose max-w-none text-gray-600">
+                        <div class="text-center py-20 text-gray-400">
+                            <span class="text-5xl block mb-3">📝</span>
+                            Your completed lesson plan will appear here. Fill out the form and hit generate.
+                        </div>
+                    </div>
+                    
+                    <div id="loading" class="hidden text-center py-20">
+                        <div class="animate-spin inline-block w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full mb-4"></div>
+                        <p class="text-indigo-600 font-medium">AI is crafting your lesson plan... Please wait.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const apiModeSelect = document.getElementById('apiMode');
+        const apiKeyContainer = document.getElementById('apiKeyContainer');
+        const lessonForm = document.getElementById('lessonForm');
+        const outputContent = document.getElementById('outputContent');
+        const loading = document.getElementById('loading');
+        const printBtn = document.getElementById('printBtn');
+        const generateBtn = document.getElementById('generateBtn');
+
+        // Toggle visibility of API Key Input based on selection
+        apiModeSelect.addEventListener('change', (e) => {
+            if (e.target.value === 'gemini') {
+                apiKeyContainer.classList.remove('hidden');
+            } else {
+                apiKeyContainer.classList.add('hidden');
+            }
+        });
+
+        lessonForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // Collect Form Values
+            const topic = document.getElementById('topic').value;
+            const subject = document.getElementById('subject').value;
+            const grade = document.getElementById('grade').value;
+            const duration = document.getElementById('duration').value;
+            const objectives = document.getElementById('objectives').value;
+            const mode = apiModeSelect.value;
+
+            // Toggle view states to loading
+            outputContent.classList.add('hidden');
+            loading.classList.remove('hidden');
+            printBtn.classList.add('hidden');
+            generateBtn.disabled = true;
+
+            try {
+                if (mode === 'template') {
+                    // Generate using Template Engine
+                    await new Promise(resolve => setTimeout(resolve, 800)); // Mimic brief latency
+                    outputContent.innerHTML = generateTemplatePlan(topic, subject, grade, duration, objectives);
+                } else {
+                    // Generate using actual Live Gemini AI API
+                    const apiKey = document.getElementById('apiKey').value.trim();
+                    if (!apiKey) {
+                        alert('Please enter a valid Gemini API Key to use Live AI Mode.');
+                        throw new Error("Missing API Key");
+                    }
+                    outputContent.innerHTML = await fetchGeminiPlan(apiKey, topic, subject, grade, duration, objectives);
+                }
+                
+                // Show completed content
+                outputContent.classList.remove('hidden');
+                printBtn.classList.remove('hidden');
+            } catch (error) {
+                console.error(error);
+                outputContent.innerHTML = `
+                    <div class="bg-red-50 text-red-700 p-4 rounded-xl border border-red-200">
+                        <strong class="font-bold">Generation Failed:</strong>
+                        <p class="text-sm mt-1">${error.message || 'An error occurred while connecting to the AI service. Please check your network connection and API key integrity.'}</p>
+                    </div>
+                `;
+                outputContent.classList.remove('hidden');
+            } finally {
+                loading.classList.add('hidden');
+                generateBtn.disabled = false;
+            }
+        });
+
+        // Offline Template Generation Logic
+        function generateTemplatePlan(topic, subject, grade, duration, objectives) {
+            return `
+                <div class="border-b-2 border-indigo-600 pb-4 mb-6">
+                    <h2 class="text-3xl font-bold text-gray-950">${topic}</h2>
+                    <p class="text-indigo-600 font-semibold mt-1">${subject} &bull; ${grade} &bull; Duration: ${duration}</p>
+                </div>
+                
+                <div class="space-y-6">
+                    <div>
+                        <h3 class="text-lg font-bold text-indigo-950 mb-1">🎯 Objectives</h3>
+                        <p class="text-gray-700 whitespace-pre-line">${objectives}</p>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-indigo-950 mb-1">🛠️ Materials & Prep Needed</h3>
+                        <ul class="list-disc pl-5 text-gray-700 space-y-1">
+                            <li>Whiteboard/Markers or Projector screen</li>
+                            <li>Guided worksheets containing relevant problems/prompts</li>
+                            <li>Exit ticket slips printed for closing check-in</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-indigo-950 mb-2">⏱️ Timeline Sequence</h3>
+                        <div class="border-l-4 border-indigo-200 pl-4 space-y-4">
+                            <div>
+                                <h4 class="font-bold text-gray-900">Hook & Introduction (10% of time)</h4>
+                                <p class="text-sm text-gray-600">Activate prior schema. Present a challenging or unexpected question related to "${topic}" to prompt student curiosity.</p>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-gray-900">Direct Instruction (30% of time)</h4>
+                                <p class="text-sm text-gray-600">Explicitly teach the core concepts necessary to achieve the objectives. Model examples step-by-step on the board.</p>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-gray-900">Guided Practice (30% of time)</h4>
+                                <p class="text-sm text-gray-600">Students work through exercises in pairs or small groups. Teacher circulates the room addressing misconceptions actively.</p>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-gray-900">Independent Practice (20% of time)</h4>
+                                <p class="text-sm text-gray-600">Students independently complete targeted tasks to demonstrate mastery of the concept.</p>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-gray-900">Closure & Assessment (10% of time)</h4>
+                                <p class="text-sm text-gray-600">Collect individual exit slips answering a simple synthetic prompt verifying performance metrics against target objectives.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Live Gemini API Request Logic
+        async function fetchGeminiPlan(key, topic, subject, grade, duration, objectives) {
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${key}`;
+            
+            const prompt = `You are an expert educator. Create a comprehensive, highly creative, actionable lesson plan for a class.
+            Subject: ${subject}
+            Grade Level: ${grade}
+            Topic: ${topic}
+            Duration: ${duration}
+            Objectives specified by teacher: ${objectives}
+            
+            Please organize your response nicely using HTML structure. Start directly with an elegant header block containing the topic and details, followed by sections covering:
+            1. Core Concepts
+            2. Detailed Timeline (breaking down into Hook, Direct Instruction, Group Activity, and Independent Work with minute values calculated from total duration)
+            3. Formative Assessment / Exit Ticket Ideas
+            4. Differentiation strategies for struggling and advanced learners.
+            Use Tailwind text sizes and colors for visual headers (e.g., text-xl font-bold text-indigo-950).`;
+
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }]
+                })
+            });
+
+            if (!response.ok) {
+                const errData = await response.json();
+                throw new Error(errData.error?.message || "Failed API call connection.");
+            }
+
+            const data = await response.json();
+            let rawText = data.candidates[0].content.parts[0].text;
+            
+            // Clean Markdown code blocks wrapper if returned by AI
+            rawText = rawText.replace(/```html/gi, '').replace(/```/g, '').trim();
+            return rawText;
+        }
+    </script>
+</body>
+</html>
